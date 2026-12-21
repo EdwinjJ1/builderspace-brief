@@ -16,7 +16,9 @@
 import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { localHour } from "./config.mjs";
+import { spawn } from "node:child_process";
+import { config, expand, localHour } from "./config.mjs";
+import { verify } from "./verify.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = path.join(ROOT, "template");
@@ -213,6 +215,14 @@ if (data.build) {
   checkText("build", [b.title, ...(b.need ?? []), ...(b.steps ?? []), b.result, b.trap].join(""));
 }
 
+// 原文依据核对（scripts/verify.mjs）：出图时是提醒，发官网时是错误。--no-verify 跳过（样刊、离线时）
+let checked = "";
+if (!flag("--no-verify")) {
+  const v = await verify(data, { outDir });
+  for (const p of v.problems) warns.push(`核对 ${p.n} ${p.title}：${p.msg}`);
+  for (const m of v.manual) warns.push(`核对 ${m.n} ${m.title}：${m.why}`);
+  checked = `，原文核对 ${v.total} 条里 ${v.problems.length + v.manual.length ? `${new Set([...v.problems, ...v.manual].map((x) => x.n)).size} 条有问题或要人看` : "全部通过"}`;
+}
 for (const e of errors) console.error("✗ " + e);
 for (const w of warns) console.warn("! " + w);
 if (errors.length) {
@@ -220,7 +230,7 @@ if (errors.length) {
   process.exit(1);
 }
 const summary = pages.map((p) => `${p.title ?? CATS[p.key].zh} ${p.secs.reduce((a, s) => a + s.items.length, 0)} 条`).join("，") + (boards.length ? `，热门榜 ${boards.map((b) => b.title).join(" + ")}` : "");
-console.log(`检查完：${pages.length} 张图（${summary}），${warns.length} 条提醒。`);
+console.log(`检查完：${pages.length} 张图（${summary}），${warns.length} 条提醒${checked}。`);
 if (flag("--check")) process.exit(0);
 
 // ---------- 拼 HTML ----------
@@ -463,3 +473,15 @@ if (!flag("--keep-html")) await unlink(`${base}.html`);
 
 for (const f of files) console.log(`图：${f}`);
 console.log(`配文：${base}-配文.txt`);
+
+// 设了 site.auto_pr：出完图就在官网开（或更新）这一期的 PR，等审核人回复「审过了」。
+// 只发工作文件夹 issues/（和设置里另加的往期文件夹）里的稿子，样刊和测试稿不发；--no-publish 跳过
+const issueDirs = [path.resolve("issues"), ...[config.issues ?? []].flat().map(expand)];
+const inIssues = issueDirs.some((d) => path.dirname(path.resolve(input)) === d);
+if (config.site?.auto_pr && inIssues && !/-test\.json$/.test(input) && !flag("--no-publish")) {
+  console.log("\n—— 发到官网等审核 ——");
+  const pub = [path.join(ROOT, "scripts", "publish.mjs"), input, "--auto", "--slot", slot, "--out", outDir];
+  if (opt("--config")) pub.push("--config", opt("--config"));
+  const code = await new Promise((ok) => spawn(process.execPath, pub, { stdio: "inherit" }).on("close", ok));
+  if (code) console.warn("! 图已经出好，但官网 PR 没开成，看上面的原因；改好后单独运行 scripts/publish.mjs");
+}

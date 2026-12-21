@@ -4,14 +4,17 @@
   "private": true,
   "description": "UNSW BuilderSpace AI 日报：选题、写法和三张图模板",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "render": "node scripts/render.mjs",
     "check": "node scripts/render.mjs --check",
-    "example": "node scripts/render.mjs examples/2026-12-20.json --slot am --out examples && node scripts/render.mjs examples/2026-12-20.json --slot pm --out examples",
+    "example": "node scripts/render.mjs examples/2026-12-20.json --slot am --out examples --no-verify && node scripts/render.mjs examples/2026-12-20.json --slot pm --out examples --no-verify",
     "leads": "node scripts/leads.mjs"
   },
   "dependencies": {
-    "playwright": "~1.63.0"
+    "playwright": "~1.63.0",
+    "sharp": "^0.35.6"
   }
 }

@@ -22,6 +22,7 @@ import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, TZ_LABEL, localStamp, localMidnight, expand } from "./config.mjs";
+import { UA, get, decode, pageText, original } from "./page.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -33,7 +34,6 @@ const week = args.includes("--week");
 const outDir = path.resolve(opt("--out", "out")); // 当前工作文件夹，不写进 skill 目录
 // 往期 JSON：自己的 issues/，设置里另加的（例如几个人共用的文件夹），还有 skill 自带的样刊
 const issuesDirs = [...new Set([path.resolve(opt("--issues", "issues")), ...[config.issues ?? []].flat().map(expand), path.join(ROOT, "examples")])];
-const UA = "builderspace-brief/4.0";
 const AIHOT = "https://aihot.news/api/v1/agent";
 const T0 = Date.now();
 
@@ -65,44 +65,10 @@ const inWindow = (d) => !d || isNaN(d) || +d + (d[DAY] ? 864e5 : 0) >= +since;
 const sinceLabel = localStamp(since);
 
 // ---------- 小工具 ----------
-const get = async (url, headers = {}, tries = 2) => {
-  let last;
-  for (let i = 0; i < tries; i++) {
-    const res = await fetch(url, {
-      headers: { "Accept-Encoding": "gzip, deflate, br", "User-Agent": UA, ...headers },
-      signal: AbortSignal.timeout(15000),
-    }).catch((e) => ({ ok: false, status: e.name }));
-    if (res.ok) return res.text();
-    last = res.status;
-    if (res.status === 429) throw new Error("限流了，过一会儿再试");
-    if (i < tries - 1) await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error(`拉不到（${last}）`);
-};
-const decode = (s) =>
-  String(s ?? "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    // 先解实体再去标签：不少 RSS 把 HTML 转义后塞进摘要
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ")
-    .replace(/&#(x?)([0-9a-f]+);/gi, (m, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; })
-    .replace(/<[a-z/!][^>]*>/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 const norm = (u) => String(u ?? "").replace(/(news\.ycombinator\.com\/item)\?id=/, "$1/").replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
 const fmtDate = (d) => (d && !isNaN(d) ? localStamp(d).slice(5, d[DAY] ? 10 : 16) : "");
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
-// 网页 → 纯文字。有 <main> 就只取正文，去掉导航和页脚
-const pageText = (html) => {
-  const strip = (h) =>
-    h
-      .replace(/<(script|style|svg|nav|footer|noscript|header)\b[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<(p|li|h\d|tr|br|div|section)\b[^>]*>/gi, "\n")
-      .split("\n").map(decode).filter(Boolean).join("\n");
-  const main = /<main\b[^>]*>([\s\S]*)<\/main>/i.exec(html)?.[1];
-  const t = main ? strip(main) : "";
-  return t.length > 600 ? t : strip(html);
-};
 
 // ---------- 往期用过的链接 ----------
 const used = new Map(); // 规范化 url → 期号
@@ -419,22 +385,6 @@ const results = await Promise.all(
 // ---------- 预抓候选原文 ----------
 // 存成 out/src-日期/编号.txt，开头先列出带价格、许可证、套餐、日期的句子。抓不到的写明原因，自己打开看。
 const KEY = /[$€£]\s?\d|\blicen[cs]e|\bfree\b|\bplans?\b|\bbeta\b|\bpreview\b|\bavailab|\bregions?\b|\bdeprecat|\bretire|\beffective\b|\b(took|takes|comes into) (effect|force)|\b\d+(\.\d+)?%|\b\d+ (million|billion)\b|\b\d+(\.\d+)?\s?(GB|GiB|B parameters)\b|许可证|免费|套餐|价格/i;
-const original = async ({ url }) => {
-  const u = new URL(url);
-  const one = (x) => get(x, { "User-Agent": `Mozilla/5.0 (compatible; ${UA})` }, 1);
-  if (/(^|\.)(x|twitter)\.com$/.test(u.hostname)) throw new Error("X 要登录，自己打开");
-  const [a, b, c] = u.pathname.split("/").filter(Boolean);
-  if (u.hostname === "news.ycombinator.com") {
-    const j = JSON.parse(await one(`https://hn.algolia.com/api/v1/items/${u.searchParams.get("id")}`));
-    return [j.title, pageText(j.text ?? ""), ...(j.children ?? []).slice(0, 15).map((x) => `[评论 ${x.author}] ${decode(x.text)}`)].join("\n\n");
-  }
-  if (u.hostname === "huggingface.co" && b && !c && a !== "blog") {
-    const lic = await one(`https://huggingface.co/${a}/${b}/raw/main/LICENSE`).catch(() => one(`https://huggingface.co/${a}/${b}/raw/main/LICENSE.md`)).catch(() => "");
-    return (await one(`https://huggingface.co/${a}/${b}/raw/main/README.md`)) + (lic ? `\n\n######## LICENSE ########\n${lic}` : "");
-  }
-  if (u.hostname === "github.com" && b && !c) return one(`https://raw.githubusercontent.com/${a}/${b}/HEAD/README.md`);
-  return pageText(await one(url));
-};
 const srcName = `src-${stamp.slice(0, 10)}${week ? "-week" : ""}`;
 const fetched = new Map(); // 规范化 url → 写在链接后面的说明
 const T1 = Date.now();

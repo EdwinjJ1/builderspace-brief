@@ -1,95 +1,136 @@
 # BuilderSpace AI 早报 / 晚报
 
-UNSW BuilderSpace Society 的 AI 新闻图模板：一套选题和写作规范，加两个脚本（拉选题线索、把 JSON 变成三张手机图）。谁来做都能出一样水准的图。
+把当天的 AI 新闻做成三张手机图和一段群配文。UNSW BuilderSpace Society 在用，别的社团也能拿去用。
 
 | AI 产品 | AI 模型 | 政策和其他 |
 |---|---|---|
 | ![](examples/ai-brief-2026-12-20-am-1-product.png) | ![](examples/ai-brief-2026-12-20-am-2-model.png) | ![](examples/ai-brief-2026-12-20-am-3-policy.png) |
 
-悉尼时间 14:00 前出的是浅色「AI 早报」（上图），之后出的是深色「AI 晚报」（[晚报样刊](examples/ai-brief-2026-12-20-pm-1-product.png)）。设计取自官网 builderspace.dev 的视觉系统，见 [references/design.md](references/design.md)。
+悉尼时间 14:00 前出浅色早报（上图），之后出深色晚报（[晚报样刊](examples/ai-brief-2026-12-20-pm-1-product.png)）。
 
-## 每期产出
+## 三步上手
 
-三张 1500px 宽的图，每张大约一屏，每张一个榜：
+### 1. 装（只做一次）
 
-1. **AI 产品**：能直接用的 app、功能和工具。下面是「热门榜」：Product Hunt 前三 + GitHub 热门前三
-2. **AI 模型**：新模型、价格、开源权重、下线日期。底部是「动手」：一个信息员亲手做过的小练习，命令放在配文里方便复制
-3. **政策和其他**：上半是政策（法规、公司使用规则、学校规定），下半是其他（安全事件、研究、行业动态）
+要先装好 [Node.js](https://nodejs.org) 20 或更新版本。
 
-每张图里，榜首一条写成大卡片（标题、两三行事实、一句「对你」），其余一行一条。需要提防的条目带一个提醒胶囊，写清是「下线」「安全」「新规」还是「截止」，有日期的挂在旁边。每张 2–5 条，全期最多 15 条。
-
-另有一段群配文，按编号列出每条的原文链接。**发群时三张按 1、2、3 连着发，紧接着贴配文。**
-
-信息员第一次用，先看 [信息员上手.md](信息员上手.md)。
-
-## 用法一：让 AI 来做（推荐）
-
-适用于 Claude Code、Codex 等支持 skill 的工具。
+用 Claude Code：
 
 ```bash
-# Claude Code
 git clone https://github.com/EdwinjJ1/builderspace-brief ~/.claude/skills/builderspace-brief
+```
+
+```bash
 cd ~/.claude/skills/builderspace-brief && npm install && npx playwright install chromium
 ```
 
-Codex 用户把路径换成 `~/.agents/skills/builderspace-brief`（旧版 Codex 是 `~/.codex/skills/`）。
+用 Codex 的，把上面两处路径换成 `~/.agents/skills/builderspace-brief`。
 
-装好后新开一个对话，在你的工作文件夹里说「做今天的 AI 日报」或「做这周的 AI 日报」，图和配文会存在那个文件夹的 `out/` 里。AI 会按 [SKILL.md](SKILL.md) 拉线索、核对原文、挑选、写稿、出图、自查，最后把图和配文的路径给你。**发群之前自己再看一遍。**
+### 2. 出一期
 
-## 用法二：自己写
+新建一个文件夹放每期的东西，在里面打开 Claude Code，说：
 
-1. 拉线索：`node scripts/leads.mjs`（周末版加 `--week`），打开 `out/leads-日期.md` 挑新闻，原文已经抓在 `out/src-日期/` 里，链接后面写着对应文件；没抓到的点进去核对。里面还有 GitHub 热门；Product Hunt 要设 `PRODUCT_HUNT_TOKEN` 才能自动拉，不然照里面给的网址打开榜单看
-2. 复制 [examples/2026-12-20.json](examples/2026-12-20.json) 到 `issues/` 下，改成当天的日期
-3. 按 [references/writing.md](references/writing.md) 填内容，字段说明见 [references/schema.md](references/schema.md)
-4. 出图：
+> 做今天的 AI 日报
 
-```bash
-npm install && npx playwright install chromium   # 第一次
-node scripts/render.mjs issues/2026-12-21.json
+周末说「做这周的 AI 日报」。
+
+AI 会自己完成这些：
+- 拉新闻、打开原文核对、挑选、写稿
+- 出图，机器逐条对照原文核对数字、日期和用词
+- 另一个没参与写稿的 AI 再评审一遍，按原文改掉说过头、漏条件的地方
+
+做完它会告诉你图和配文在哪：都在这个文件夹的 `out/` 里。
+
+### 3. 发群
+
+三张图按 1、2、3 连着发，紧接着贴配文。
+
+就这样。下面是可选的。
+
+## 出完图自动上官网（可选）
+
+在你放每期的文件夹里新建 `brief.config.json`：
+
+```json
+{
+  "site": {
+    "repo": "~/Developer/你的官网仓库",
+    "auto_pr": true,
+    "auto_review": true,
+    "reviewer": "你的 GitHub 用户名"
+  }
+}
 ```
 
-图和配文在 `out/` 里。脚本会检查缺字段、每张条数、字数、加粗、禁用词，出图后还会检查有没有一段话最后一行只剩一两个字。`✗` 必须改，`!` 尽量改。
+之后每次出图：
 
-早报还是晚报按出图时的悉尼时间自动定；要指定就加 `--slot am` 或 `--slot pm`。
+1. 自动在官网仓库开一个这期的 PR，指派给你
+2. 机器核对和 AI 评审都通过，就自动回复「审过了」，检查通过后合并上线
+3. 没通过、评审后又改过稿、「动手」还没亲手试过：PR 停在草稿，不上线
 
-时区、信息源、几个人共用往期，都能在工作文件夹的 `brief.config.json` 里改，不写就用默认，见 [references/config.md](references/config.md)。
+PR 说明里附评审记录：改了什么、原文怎么说、这期最容易写错的地方。想学的时候翻一翻，不看也不耽误上线。
 
-只想检查不出图：`node scripts/render.mjs issues/2026-12-21.json --check`
+不想自动上线，就去掉 `auto_review`，自己在 PR 里回复「审过了」。
+
+需要的东西：
+- 电脑上的 `gh` 登录了能推官网仓库的账号
+- 官网仓库有「回复审过了就合并」的工作流。BuilderSpace 的在官网仓库的 `.github/workflows/brief-approve.yml`，照抄时把里面的 `BobLee-tech` 换成你的账号
+
+所有设置项见 [references/config.md](references/config.md)。
+
+## 不用 AI，自己写
+
+1. 拉线索：
+
+```bash
+node ~/.claude/skills/builderspace-brief/scripts/leads.mjs
+```
+
+打开 `out/leads-日期.md` 挑新闻。原文已经抓好放在 `out/src-日期/` 里。
+
+2. 把 [examples/2026-12-20.json](examples/2026-12-20.json) 复制到 `issues/`，改成当天日期，照着填。每条附上原文里的一两句话（`proof`），机器靠它核对。
+3. 出图：
+
+```bash
+node ~/.claude/skills/builderspace-brief/scripts/render.mjs issues/2026-12-21.json
+```
+
+怎么写看 [references/writing.md](references/writing.md)，字段看 [references/schema.md](references/schema.md)。
+
+## 出图报错了
+
+- `✗`：必须改，改完再出一次图
+- `!`：尽量改
+- 「核对 …找不到」：图上的数字、日期在你附的原文句子里找不到。照原文改稿，别去改引句
+- 想只检查不出图：命令后面加 `--check`
+- 想指定早报或晚报：加 `--slot am` 或 `--slot pm`
 
 ## 文件
 
-| 路径 | 内容 |
+| 路径 | 是什么 |
 |---|---|
-| `信息员上手.md` | 给信息员的安装和每期做法 |
+| `信息员上手.md` | 给信息员的每期做法 |
 | `SKILL.md` | 给 AI 的完整流程 |
-| `references/selection.md` | 选哪几条：读者、四类怎么分、打分、配比、不选什么 |
-| `references/writing.md` | 怎么写：榜首大卡片、一行条、动手、改写示例、禁用词 |
-| `references/sources.md` | 去哪找、怎么核对，AIHOT 怎么用 |
-| `references/schema.md` | JSON 字段 |
-| `references/design.md` | 设计规范：字体、字号、颜色和对比度、四个主题 |
-| `template/` | 图的 CSS（`brand.css` 是晚报，`themes/paper.css` 把它变成早报）、logo、字体、抖动材质 |
-| `scripts/leads.mjs` | 并行拉选题线索：AIHOT、官方博客和 release、澳洲科技媒体、HN、Hugging Face、GitHub 热门（附 README）、Product Hunt、澳洲政府和 UNSW 的规定页；标出往期已用，把候选原文预抓到 `out/src-日期/` |
-| `scripts/sources.json` | 默认的信息源清单 |
-| `references/config.md` | 自己的设置：时区、加减信息源、几个人共用往期。写在工作文件夹里，不用改代码 |
-| `scripts/render.mjs` | 检查 + 出图 + 生成配文 |
+| `references/` | 怎么选、怎么写、去哪找、字段、设计、设置、评审记录 |
+| `scripts/leads.mjs` | 拉新闻线索，顺手把原文抓下来 |
+| `scripts/render.mjs` | 检查、出图、写配文 |
+| `scripts/verify.mjs` | 对照原文核对数字、日期和用词 |
+| `scripts/review.mjs` | 独立 AI 评审：生成评审提示词，给评审结果签名 |
+| `scripts/publish.mjs` | 在官网仓库开这一期的 PR |
+| `template/` | 图的样式、logo、字体 |
 | `examples/` | 一期完整样刊 |
 
 ## 规矩
 
-- 每个数字都要能在一手来源里找到。AIHOT 和别人家的早报只当线索，自己找原文、自己写。
-- 每张 2–5 条，全期最多 15 条。哪类凑不够就少发一张，不凑数。
-- 不写成员名字，署名只写职能。
-- 不放 emoji 和炒作词。
-
-## 版式
-
-取自官网 builderspace.dev：近黑和米白加中性灰，界面不用彩色；Unbounded 宽体大字、Geist / Geist Mono、Noto Sans SC、霞鹜文楷，全部打包在 `template/assets/`，任何电脑出图一样；Dither 抖动网点、描边字、标尺和胶囊标签。早报浅色、晚报深色。细节见 [references/design.md](references/design.md)。
+- 每个数字都要能在原文里找到。别家早报只当线索，自己找原文、自己写
+- 每张 2–5 条，一期最多 15 条。凑不够就少发一张
+- 不写成员名字，不放 emoji 和炒作词
 
 ## 许可
 
-代码和文档用 MIT 许可，欢迎别的社团拿去改。两个例外：
+代码和文档用 MIT，欢迎拿去改。两个例外：
 
-- `template/assets/` 里的 logo 和吉祥物属于 UNSW BuilderSpace Society，不在 MIT 范围内。拿去用的请换成自己的。
-- Unbounded、Geist、Geist Mono、Noto Sans SC、霞鹜文楷都是 SIL OFL 1.1，来源和许可证全文见 `template/assets/FONTS.md`。
+- `template/assets/` 里的 logo 和吉祥物属于 UNSW BuilderSpace Society，拿去用请换成自己的
+- 字体都是 SIL OFL 1.1，见 `template/assets/FONTS.md`
 
 改模板、补信息源、修脚本，直接提 issue 或 PR。
