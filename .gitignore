@@ -2,3 +2,5 @@ node_modules/
 out/
 .DS_Store
 issues/
+# 每个人自己的设置
+brief.config.json
