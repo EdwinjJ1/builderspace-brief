@@ -1,6 +1,9 @@
 // 抓网页、网页转纯文字、抓一条新闻的原文。leads.mjs（预抓候选原文）和 verify.mjs（核对依据）共用。
 export const UA = "builderspace-brief/4.0";
 
+// 比较两个链接是不是同一个网页用
+export const norm = (u) => String(u ?? "").replace(/(news\.ycombinator\.com\/item)\?id=/, "$1/").replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
+
 export const get = async (url, headers = {}, tries = 2) => {
   let last;
   for (let i = 0; i < tries; i++) {

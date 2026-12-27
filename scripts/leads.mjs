@@ -22,7 +22,7 @@ import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, TZ_LABEL, localStamp, localMidnight, expand } from "./config.mjs";
-import { UA, get, decode, pageText, original } from "./page.mjs";
+import { UA, get, decode, norm, pageText, original } from "./page.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -65,7 +65,6 @@ const inWindow = (d) => !d || isNaN(d) || +d + (d[DAY] ? 864e5 : 0) >= +since;
 const sinceLabel = localStamp(since);
 
 // ---------- 小工具 ----------
-const norm = (u) => String(u ?? "").replace(/(news\.ycombinator\.com\/item)\?id=/, "$1/").replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
 const fmtDate = (d) => (d && !isNaN(d) ? localStamp(d).slice(5, d[DAY] ? 10 : 16) : "");
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 

@@ -8,6 +8,7 @@
 // 评审记录放在 out/review-<日期>-<am|pm>.json，格式见 references/review.md。
 
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,7 +53,8 @@ const validate = (review, data, manual) => {
   return errs;
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// 直接运行时才往下走；skill 目录是软链接时，argv 里是链接的路径，要先换成真实路径再比
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, file, ...rest] = process.argv.slice(2);
   const outDir = path.resolve(rest.includes("--out") ? rest[rest.indexOf("--out") + 1] : "out");
   if (!["prompt", "sign"].includes(cmd) || !file) {
