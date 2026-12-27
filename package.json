@@ -11,7 +11,8 @@
     "render": "node scripts/render.mjs",
     "check": "node scripts/render.mjs --check",
     "example": "node scripts/render.mjs examples/2026-12-20.json --slot am --out examples --no-verify && node scripts/render.mjs examples/2026-12-20.json --slot pm --out examples --no-verify",
-    "leads": "node scripts/leads.mjs"
+    "leads": "node scripts/leads.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "playwright": "~1.63.0",

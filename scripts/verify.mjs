@@ -1,7 +1,7 @@
 // 原文依据核对：每条新闻在 JSON 里附 proof（从原文原样摘的句子），这里逐条机器核对：
 //   1. 每句 proof 真的在原文里（防止编出来的引文）
 //   2. 图上的每个数字、价格都能在 proof 里找到（「100 万」对「1M」、「1.50 美元」对「$1.50」）
-//   3. 卡片日期在原文里出现过
+//   3. 日期在原文里出现过（发布日期按悉尼时间写，原文写的是前一天也算对）
 //   4. 「开源」「免费」「所有」「下线」「首个」这类容易说过头的词，proof 里有对应的说法
 //   5. 媒体报道的链接，正文写了「据」
 // 原文先找 leads.mjs 预抓的 out/src-*/，没有、超过一天、或者引句对不上，就现抓最新的，存到 out/src-check/。抓不到的列给人看。
@@ -169,13 +169,24 @@ export async function verify(data, { outDir = "out", fetchMissing = true } = {})
     for (const c of CLAIMS) if (c.word.test(noCode(words)) && !c.need.test(quoted)) say(c.msg);
 
     // 卡片日期、截止日期、正文里写的 12/18 这种日期，都要在原文里出现过
-    const dates = [...new Set([it.date, it.due, ...noCode(words).matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/g)].map((x) => (Array.isArray(x) ? x[0] : x)).filter((x) => /^\d{1,2}\/\d{1,2}$/.test(String(x ?? "").trim())))];
+    const dates = [...new Set([it.date, it.due, ...noCode(words).matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/g)].map((x) => (Array.isArray(x) ? x[0] : x)).map((x) => String(x ?? "").trim()).filter((x) => /^(0?[1-9]|1[0-2])\/(0?[1-9]|[12]\d|3[01])$/.test(x)))]; // 「24/7」不是日期
     const inSrc = datesIn(src.text);
     for (const d of dates) {
       const [mo, dy] = d.split("/").map(Number);
       if (inSrc.has(`${mo}/${dy}`) || datesIn(quoted).has(`${mo}/${dy}`)) continue;
+      // 发布日期按悉尼时间写，美国、欧洲的原文常常还是前一天
+      const pub = d === String(it.date ?? "").trim();
+      const eve = new Date(Date.UTC(Number(data.date?.slice(0, 4)) || new Date().getFullYear(), mo - 1, dy - 1));
+      if (pub && inSrc.has(`${eve.getUTCMonth() + 1}/${eve.getUTCDate()}`)) continue;
       // 代码仓库和模型页本来就不写发布日期，交给人看
-      if (inSrc.size && !/^(github\.com|huggingface\.co)$/.test(host)) say(`日期 ${d} 在原文里没出现过。是不是写成了转载、讨论或别的事的日期？`);
+      // 网页自己标了发布时间，又和稿子对不上：多半是旧闻，或者把日期写新了
+      const marked = pub && /^网页标注的发布时间：(.+)$/m.exec(src.text)?.[1];
+      if (marked) {
+        say(`发布日期写的是 ${d}，网页标注的是 ${marked}。按网页的写，换成悉尼时间`);
+        continue;
+      }
+      // 一行条的发布日期不上图，网页上又常常不写，也交给人看
+      if (inSrc.size && !(pub && !it.headline) && !/^(github\.com|huggingface\.co)$/.test(host)) say(`日期 ${d} 在原文里没出现过。是不是写成了转载、讨论或别的事的日期？`);
       else manual.push({ n, title, url: it.url, why: `原文里没找到日期，${d} 要人确认` });
     }
     auto++;

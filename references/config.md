@@ -20,7 +20,7 @@
 | 字段 | 说明 |
 |---|---|
 | `timezone` | 日期、时间窗口和早报 / 晚报都按这个时区算，默认 `Australia/Sydney` |
-| `issues` | 另外的往期文件夹，可以写几个。**几个人轮流做时**，把共用文件夹（OneDrive、iCloud、Google Drive 都行）写在这里，别人用过的新闻也会标〔已用〕。每期发完把 JSON 放进去 |
+| `issues` | 另外的往期文件夹，可以写几个。**几个人轮流做时**，把共用文件夹（OneDrive、iCloud、Google Drive 都行）写在这里，别人用过的新闻也会标〔已用〕，和昨天查重也靠它。每期发完把 JSON 放进去，不然第二天查不了重 |
 | `site` | 发到官网用，不发官网就不写，见下 |
 | `sources.off` | 不要的源，名字照抄 `scripts/sources.json` 里的 `name` |
 | `sources.add` | 加自己的源，格式和 `scripts/sources.json` 一样，可以写 `rss`、`sitemap`、`list`、`watch`、`ghLatest` |

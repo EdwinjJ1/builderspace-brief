@@ -35,7 +35,7 @@ cd ~/.claude/skills/builderspace-brief && npm install && npx playwright install 
 周末说「做这周的 AI 日报」。
 
 AI 会自己完成这些：
-- 拉新闻、打开原文核对、挑选、写稿
+- 拉昨天和今天的新闻，避开昨天写过的，打开原文核对、挑选、写稿
 - 出图，机器逐条对照原文核对数字、日期和用词
 - 另一个没参与写稿的 AI 再评审一遍，按原文改掉说过头、漏条件的地方
 
@@ -114,6 +114,7 @@ node ~/.claude/skills/builderspace-brief/scripts/render.mjs issues/2026-12-21.js
 | `references/` | 怎么选、怎么写、去哪找、字段、设计、设置、评审记录 |
 | `scripts/leads.mjs` | 拉新闻线索，顺手把原文抓下来 |
 | `scripts/render.mjs` | 检查、出图、写配文 |
+| `scripts/history.mjs` | 读往期，和昨天那期查重 |
 | `scripts/verify.mjs` | 对照原文核对数字、日期和用词 |
 | `scripts/review.mjs` | 独立 AI 评审：生成评审提示词，给评审结果签名 |
 | `scripts/publish.mjs` | 在官网仓库开这一期的 PR |
@@ -123,6 +124,7 @@ node ~/.claude/skills/builderspace-brief/scripts/render.mjs issues/2026-12-21.js
 ## 规矩
 
 - 每个数字都要能在原文里找到。别家早报只当线索，自己找原文、自己写
+- 日报只收昨天和今天的，不和昨天那期重复；一周回顾用周末版
 - 每张 2–5 条，一期最多 15 条。凑不够就少发一张
 - 不写成员名字，不放 emoji 和炒作词
 

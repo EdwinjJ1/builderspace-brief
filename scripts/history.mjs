@@ -26,10 +26,11 @@ export const monthDay = (ymd) => ymd.split("-").slice(1).map(Number).join("/");
 const title = (it) => String(it.short ?? it.headline ?? /\*\*(.+?)\*\*/.exec(it.text ?? "")?.[1] ?? it.text ?? "").replace(/\*\*|`|\n/g, "");
 
 // 今天这期不能重复的：昨天那期（早报晚报都算），做晚报时加上今天的早报。
-// found 是 false 说明本机没有昨天那期，查不了重
-export const yesterday = async (dirs, date, slot) => {
+// file 是正在做的这期，它自己（和共用文件夹里的同名副本）不算。found 是 false 说明本机没有昨天那期，查不了重
+export const yesterday = async (dirs, date, slot, file = "") => {
+  const self = path.basename(file, ".json");
   const before = dayBefore(date);
-  const past = (await loadIssues(dirs)).filter((p) => p.date === before || (p.date === date && slot === "pm" && p.slot === "am"));
+  const past = (await loadIssues(dirs)).filter((p) => p.tag !== self && (p.date === before || (p.date === date && slot === "pm" && p.slot === "am")));
   const items = new Map(); // 同一期可能在自己的和共用的文件夹里各有一份，按链接去重
   for (const p of past)
     NEWS.flatMap((k) => p.data[k] ?? []).forEach((it, i) => {

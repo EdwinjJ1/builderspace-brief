@@ -17,7 +17,9 @@ import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
-import { config, expand, localHour } from "./config.mjs";
+import { config, localHour } from "./config.mjs";
+import { dayBefore, issueDirs, monthDay, sameUrl, yesterday } from "./history.mjs";
+import { norm } from "./page.mjs";
 import { verify } from "./verify.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -196,6 +198,24 @@ for (const b of boards) {
     checkUrl(where, it.url, it.n);
     if (width(it.text) > 36) warns.push(`${where}：介绍超过两行（约 ${width(it.text).toFixed(0)}，最多 36）`);
     checkText(where, it.text);
+  }
+}
+
+// 日报只收昨天和今天的，而且不和昨天那期重复。周末版是一周回顾，不查这两条
+if (data.edition !== "weekend" && m) {
+  const days = [dayBefore(data.date), data.date].map(monthDay);
+  const prev = await yesterday(issueDirs(), data.date, slot, input);
+  if (!prev.found) warns.push(`没找到昨天（${prev.before}）那期，没法查重。昨天出过的话，把那期的 JSON 放进 issues/`);
+  for (const it of all) {
+    const where = `第 ${it.n} 条（${CATS[it.cat].zh}）`;
+    const on = /^(\d{1,2})\/(\d{1,2})$/.exec(String(it.date ?? "").trim());
+    if (!on) {
+      if (it.date || !isCard(it)) errors.push(`${where}：date 要写发布日期（悉尼时间），例如 ${days[1]}`);
+    } else if (!days.includes(`${+on[1]}/${+on[2]}`)) errors.push(`${where}：是 ${it.date} 的，日报只收昨天和今天（${days.join("、")}）的，换一条`);
+    const dup = prev.items.find((p) => sameUrl(p.url, it.url));
+    const near = prev.items.find((p) => norm(p.url) === norm(it.url));
+    if (dup) errors.push(`${where}：和 ${dup.tag} 的 ${dup.n}「${dup.title}」是同一个链接，换一条。同一页上的另一件事，链接带上 #锚点`);
+    else if (near) warns.push(`${where}：和 ${near.tag} 的 ${near.n}「${near.title}」在同一个网页，确认不是同一件事`);
   }
 }
 
@@ -476,8 +496,7 @@ console.log(`配文：${base}-配文.txt`);
 
 // 设了 site.auto_pr：出完图就在官网开（或更新）这一期的 PR，等审核人回复「审过了」。
 // 只发工作文件夹 issues/（和设置里另加的往期文件夹）里的稿子，样刊和测试稿不发；--no-publish 跳过
-const issueDirs = [path.resolve("issues"), ...[config.issues ?? []].flat().map(expand)];
-const inIssues = issueDirs.some((d) => path.dirname(path.resolve(input)) === d);
+const inIssues = issueDirs().some((d) => path.dirname(path.resolve(input)) === d);
 if (config.site?.auto_pr && inIssues && !/-test\.json$/.test(input) && !flag("--no-publish")) {
   console.log("\n—— 发到官网等审核 ——");
   const pub = [path.join(ROOT, "scripts", "publish.mjs"), input, "--auto", "--slot", slot, "--out", outDir];

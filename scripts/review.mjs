@@ -12,6 +12,7 @@ import { realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { dayBefore, issueDirs, monthDay, yesterday } from "./history.mjs";
 import { verify } from "./verify.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -73,6 +74,14 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   if (cmd === "prompt") {
     const list = v.sources.map((s) => `- ${s.n} ${s.title}：${s.file ? path.relative(process.cwd(), s.file) : `原文没抓到，自己打开 ${s.url}`}`).join("\n");
     const manual = v.manual.map((m) => `- ${m.n} ${m.title}：${m.why}（${m.url}）`).join("\n");
+    // 日报：时间和重复这两条，机器只认日期和链接，是不是旧闻重发、换了链接的同一件事要评审看
+    const prev = data.edition === "weekend" ? null : await yesterday(issueDirs(), data.date, slot, file);
+    const fresh = !prev
+      ? ""
+      : `
+6. 不是昨天和今天的新闻：日报只收 ${monthDay(dayBefore(data.date))} 和 ${monthDay(data.date)}（悉尼时间）发布的。美国白天发的，悉尼是第二天。旧闻重发、被重新讨论的都不算
+7. 和昨天重复：同一件事换了链接、换了说法也算，有新进展的要写清新在哪。${prev.items.length ? `昨天那期写过：\n${prev.items.map((p) => `   - ${p.title}（${p.url}）`).join("\n")}` : "本机没找到昨天那期，这条跳过。"}
+6 和 7 有问题的，这条要整个换掉，你不要自己找新闻补：记进 open，结论写 fail。`;
     console.log(`你是 BuilderSpace AI 早报的评审，这期不是你写的。评审通过就直接上线，没人再看，所以要严。
 
 稿子：${path.resolve(file)}
@@ -84,7 +93,7 @@ ${manual ? `\n机器核不了、要你亲自确认的（打开原网页查）：
 2. 说过头：标题、正文、「对你」比原文说得更大、更确定，或者把媒体、社区的说法写成官方说法
 3. 张冠李戴：日期、数字、名字属于别的事（转载日期、讨论日期、旧版本、别的产品）
 4. 「动手」照着做会卡住的地方，实测用时（tested）有没有写
-5. 不该发的：成员名字、没确认的合作方、和作业代写沾边的内容
+5. 不该发的：成员名字、没确认的合作方、和作业代写沾边的内容${fresh}
 
 有问题直接改稿子（${path.resolve(file)}），只按原文改，改完把这条记进 fixed。拿不准、改不了的记进 open，结论写 fail。
 最后把评审记录写到 ${at}，格式：

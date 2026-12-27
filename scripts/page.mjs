@@ -1,4 +1,6 @@
 // 抓网页、网页转纯文字、抓一条新闻的原文。leads.mjs（预抓候选原文）和 verify.mjs（核对依据）共用。
+import { TZ_LABEL, localStamp } from "./config.mjs";
+
 export const UA = "builderspace-brief/4.0";
 
 // 比较两个链接是不是同一个网页用
@@ -41,6 +43,16 @@ export const pageText = (html) => {
   return t.length > 600 ? t : strip(html);
 };
 
+// 网页自己标的发布时间（meta 或 JSON-LD）。正文里常常不写日期，或者在被去掉的页头里
+const published = (html) => {
+  const raw = (/<meta[^>]+(?:article:published_time|datePublished)[^>]*>/i.exec(html)?.[0].match(/content=["']([^"']+)/)?.[1] ?? /\\?"datePublished\\?"\s*:\s*\\?"([^"\\]+)/.exec(html)?.[1])?.trim();
+  const d = new Date(raw ?? NaN);
+  if (isNaN(d)) return "";
+  // 只有日期、或者时间是 00:00 占位的，不换算
+  const exact = /T\d\d:\d\d/.test(raw) && !/T00:00(:00(\.0+)?)?(Z|\+00:?00)?$/.test(raw);
+  return `网页标注的发布时间：${raw.replace(/(\d)T(\d)/, "$1 $2")}${exact ? `，${TZ_LABEL} ${localStamp(d)}` : ""}\n`;
+};
+
 export const original = async ({ url }) => {
   const u = new URL(url);
   const one = (x) => get(x, { "User-Agent": `Mozilla/5.0 (compatible; ${UA})` }, 1);
@@ -55,5 +67,6 @@ export const original = async ({ url }) => {
     return (await one(`https://huggingface.co/${a}/${b}/raw/main/README.md`)) + (lic ? `\n\n######## LICENSE ########\n${lic}` : "");
   }
   if (u.hostname === "github.com" && b && !c) return one(`https://raw.githubusercontent.com/${a}/${b}/HEAD/README.md`);
-  return pageText(await one(url));
+  const html = await one(url);
+  return published(html) + pageText(html);
 };
